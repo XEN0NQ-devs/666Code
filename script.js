@@ -123,7 +123,7 @@ cmdp:D("pl","stmt","gracz wykonuje komendę %c%",{c:"spawn"},function(v){return"
 light:D("pl","stmt","uderz piorunem w gracza",{},function(){return"strike lightning at player"}),
 spawn:D("pl","stmt","zespawnuj %n% %m% przy graczu",{n:"1",m:"zombie"},function(v){return"spawn "+v.n+" "+v.m+" at player"}),
 openchest:D("pl","stmt","otwórz GUI %r% rzędów o nazwie %n%",{r:"3",n:"&6Sklep"},function(v){return"open chest with "+v.r+" rows named "+Q(v.n)+" to player"}),
-setslot:D("pl","stmt","slot %s% GUI: %i% o nazwie %n%",{s:"11",i:"diamond",n:"&bDiament"},function(v){return"set slot "+v.s+" of player's current inventory to "+v.i+" named "+Q(v.n)}),
+setslot:D("pl","stmt","slot %s% GUI: %i% nazwa %n% opis %l%",{s:"11",i:"diamond",n:"&bDiament",l:""},function(v){var t="set slot "+v.s+" of player's current inventory to "+v.i+(v.n?" named "+Q(v.n):"");if(v.l)t+=" with lore "+v.l.split("|").map(Q).join(" and ");return t}),
 closeinv:D("pl","stmt","zamknij ekwipunek gracza",{},function(){return"close player's inventory"}),
 con:D("wd","stmt","komenda konsoli %c%",{c:"say Witajcie"},function(v){return"execute console command "+Q(v.c)}),
 raw:D("wd","stmt","własna linia kodu: %c%",{c:"wait 1 tick"},function(v){return v.c}),
@@ -135,18 +135,29 @@ set:D("vr","stmt","ustaw zmienną %n% na %v%",{n:"coins::%player%",v:"0"},functi
 add:D("vr","stmt","dodaj %v% do zmiennej %n%",{v:"10",n:"coins::%player%"},function(v){return"add "+v.v+" to {"+v.n+"}"}),
 rem:D("vr","stmt","odejmij %v% od zmiennej %n%",{v:"10",n:"coins::%player%"},function(v){return"remove "+v.v+" from {"+v.n+"}"}),
 setnow:D("vr","stmt","ustaw zmienną %n% na teraz",{n:"daily::%player's uuid%"},function(v){return"set {"+v.n+"} to now"}),
-delv:D("vr","stmt","usuń zmienną %n%",{n:"coins::%player%"},function(v){return"delete {"+v.n+"}"})
+delv:D("vr","stmt","usuń zmienną %n%",{n:"coins::%player%"},function(v){return"delete {"+v.n+"}"}),
+dmg:D("ev","hat","gdy gracz otrzyma obrażenia",{},function(){return"on damage of player:"}),
+drop:D("ev","hat","gdy gracz wyrzuci przedmiot",{},function(){return"on drop:"}),
+eat:D("ev","hat","gdy gracz zje lub wypije",{},function(){return"on consume:"}),
+sneak:D("ev","hat","gdy gracz przełączy skradanie",{},function(){return"on sneak toggle:"}),
+load:D("ev","hat","przy wczytaniu skryptu",{},function(){return"on load:"}),
+elseif:D("ct","c","w przeciwnym razie jeśli %c%",{c:"arg-1 is set"},function(v){return"else if "+v.c+":"}),
+loopl:D("ct","c","dla każdego elementu listy %l%",{l:"{home::*}"},function(v){return"loop "+v.l+":"}),
+setl:D("vr","stmt","ustaw zmienną lokalną %n% na %v%",{n:"x",v:"0"},function(v){return"set {_"+v.n+"} to "+v.v}),
+equip:D("pl","stmt","załóż graczowi %i%",{i:"diamond chestplate"},function(v){return"equip player with "+v.i}),
+ban:D("pl","stmt","zbanuj gracza: %r%",{r:"Cheaty"},function(v){return"ban player due to "+Q(v.r)})
 };
 var cats={ev:"Zdarzenia",ct:"Sterowanie",ms:"Wiadomości",pl:"Gracz",wd:"Serwer",vt:"Ekonomia (Vault)",vr:"Zmienne"},uid=1,root=[],active=null;
 function mk(id){var d=defs[id];return{u:uid++,id:id,v:JSON.parse(JSON.stringify(d.d)),k:[]}}
 function find(a,u){for(var i=0;i<a.length;i++){if(a[i].u==u)return{a:a,i:i,b:a[i]};var r=find(a[i].k,u);if(r)return r}}
 function inside(b,arr){return b.k===arr||b.k.some(function(c){return inside(c,arr)})}
 function sp(n){return new Array(n+1).join("    ")}
-function gen(a,dep,out){a.forEach(function(b){var D=defs[b.id],h=[].concat(D.g(b.v));h.forEach(function(l){var t=l.match(/^\t*/)[0].length;out.push(sp(dep+t)+l.slice(t))});
-  if(D.kind!=="stmt"){var bd=dep+(D.bi||1);if(b.k.length)gen(b.k,bd,out);else out.push(sp(bd)+"# (pusty blok)")}})}
+function gen(a,dep,out){a.forEach(function(b){var D=defs[b.id],t=[],h=[].concat(D.g(b.v));h.forEach(function(l){var n=l.match(/^\t*/)[0].length;t.push(sp(dep+n)+l.slice(n))});
+  if(D.kind!=="stmt"){var bd=dep+(D.bi||1);if(b.k.length)gen(b.k,bd,t);else t.push(sp(bd)+"# (pusty blok)")}
+  if(b.off)t=t.map(function(l){return l.replace(/^(\s*)/,"$1# ")});t.forEach(function(l){out.push(l)})})}
 function code(){var o=[];root.forEach(function(b,i){if(i&&defs[b.id].kind==="hat")o.push("")});
   var out=[];root.forEach(function(b){if(defs[b.id].kind==="hat"&&out.length)out.push("");gen([b],0,out)});
-  $("#code").textContent=out.length?out.join("\n"):"# Dodaj blok zdarzenia, np. „gdy gracz dołączy”";
+  var ct=out.length?out.join("\n"):"# Dodaj blok zdarzenia, np. „gdy gracz dołączy”";$("#code").innerHTML=hl(ct);lint();
   try{localStorage.setItem("rose-sk2",JSON.stringify({root:root,uid:uid}))}catch(e){}}
 function slotEl(arr){var s=el("div","slot"+(arr===active?" act":""));
   s.onclick=function(e){e.stopPropagation();active=arr;draw()};
@@ -157,14 +168,14 @@ function slotEl(arr){var s=el("div","slot"+(arr===active?" act":""));
     else if(t.indexOf("b:")===0){var f=find(root,t.slice(2));if(!f||inside(f.b,arr)||f.b.k===arr)return;f.a.splice(f.i,1);if(f.a===arr&&f.i<idx)idx--;arr.splice(idx,0,f.b)}
     draw()};
   arr.forEach(function(b){s.appendChild(blkEl(b,arr))});return s}
-function blkEl(b,arr){var D=defs[b.id],e=el("div","blk "+D.cat+(D.kind==="hat"?" hat":""));e.draggable=true;
+function blkEl(b,arr){var D=defs[b.id],e=el("div","blk "+D.cat+(D.kind==="hat"?" hat":"")+(b.off?" off":""));e.draggable=true;
   e.ondragstart=function(ev){ev.stopPropagation();ev.dataTransfer.setData("text","b:"+b.u)};
   var h=el("div","bh");
   D.t.split(/(%\w+%)/).forEach(function(p){var m=/^%(\w+)%$/.exec(p);
     if(m){var i=el("input");if(b.v[m[1]]===undefined)b.v[m[1]]=D.d[m[1]]||"";i.value=b.v[m[1]];i.size=Math.max(3,i.value.length);i.oninput=function(){b.v[m[1]]=i.value;i.size=Math.max(3,i.value.length);code()};i.onclick=function(ev){ev.stopPropagation()};h.appendChild(i)}
     else if(p.trim())h.appendChild(document.createTextNode(p))});
-  var x=el("span","x");[["↑",-1],["↓",1],["×",0]].forEach(function(a){var bt=el("button");bt.textContent=a[0];bt.onclick=function(ev){ev.stopPropagation();var i=arr.indexOf(b);
-    if(a[1]===0){arr.splice(i,1);if(inside(b,active)||b.k===active)active=null}else{var j=i+a[1];if(j>=0&&j<arr.length){arr[i]=arr[j];arr[j]=b}}draw()};x.appendChild(bt)});
+  var x=el("span","x");[["⧉",2,"Duplikuj"],["⏻",3,"Włącz lub wyłącz blok"],["↑",-1,"W górę"],["↓",1,"W dół"],["×",0,"Usuń"]].forEach(function(a){var bt=el("button");bt.textContent=a[0];bt.title=a[2];bt.onclick=function(ev){ev.stopPropagation();var i=arr.indexOf(b);
+    if(a[1]===0){arr.splice(i,1);if(inside(b,active)||b.k===active)active=null}else if(a[1]===2){arr.splice(i+1,0,clone(b))}else if(a[1]===3){b.off=!b.off}else{var j=i+a[1];if(j>=0&&j<arr.length){arr[i]=arr[j];arr[j]=b}}draw()};x.appendChild(bt)});
   h.appendChild(x);e.appendChild(h);if(D.kind!=="stmt")e.appendChild(slotEl(b.k));return e}
 function draw(){var w=$("#ws");w.innerHTML="";w.appendChild(slotEl(root));if(!root.length){var p=el("p","sub");p.textContent="Pusto. Przeciągnij tu blok z palety albo kliknij go.";w.appendChild(p)}code()}
 function addBlock(id){var D=defs[id],b=mk(id);
@@ -296,8 +307,7 @@ function hexRGB(h){return[1,3,5].map(function(i){return parseInt(h.substr(i,2),1
 function toHex(a){return"#"+a.map(function(v){return("0"+Math.max(0,Math.min(255,Math.round(v))).toString(16)).slice(-2)}).join("")}
 function dk(h,f){return toHex(hexRGB(h).map(function(v){return v*f}))}
 function lum(h){var c=hexRGB(h);return(.299*c[0]+.587*c[1]+.114*c[2])/255}
-function dl(cv,sc,name){var o=document.createElement("canvas");o.width=cv.width*sc;o.height=cv.height*sc;var c=o.getContext("2d");c.imageSmoothingEnabled=false;c.drawImage(cv,0,0,o.width,o.height);
-  o.toBlob(function(b){var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();toast("Pobieranie: "+name)})}
+function dl(cv,sc,name){var o=document.createElement("canvas");o.width=cv.width*sc;o.height=cv.height*sc;var c=o.getContext("2d");c.imageSmoothingEnabled=false;c.drawImage(cv,0,0,o.width,o.height);o.toBlob(function(b){saveFile(name,b,"image/png")})}
 
 /* ---------- PREFIKSY (zaokrąglone odznaki) ---------- */
 var F5={"A": "0E11111F111111", "B": "1E11111E11111E", "C": "0E11101010110E", "D": "1E11111111111E", "E": "1F10101E10101F", "F": "1F10101E101010", "G": "0E11101711110F", "H": "1111111F111111", "I": "0E04040404040E", "J": "0702020202120C", "K": "11121418141211", "L": "1010101010101F", "M": "111B1515111111", "N": "11111915131111", "O": "0E11111111110E", "P": "1E11111E101010", "Q": "0E11111115120D", "R": "1E11111E141211", "S": "0F10100E01011E", "T": "1F040404040404", "U": "1111111111110E", "V": "11111111110A04", "W": "1111111515150A", "X": "11110A040A1111", "Y": "1111110A040404", "Z": "1F01020408101F", "0": "0E11131519110E", "1": "040C040404040E", "2": "0E11010204081F", "3": "1F02040201110E", "4": "02060A121F0202", "5": "1F101E0101110E", "6": "0608101E11110E", "7": "1F010204080808", "8": "0E11110E11110E", "9": "0E11110F01020C", "-": "0000001F000000", "_": "0000000000001F", ".": "00000000000C0C", "!": "04040404040004", "?": "0E110102040004", "+": "0004041F040400", ":": "000C0C000C0C00", "[": "0E08080808080E", "]": "0E02020202020E", "|": "04040404040404", "*": "00150E1F0E1500", "#": "0A0A1F0A1F0A0A", "<": "02040810080402", ">": "08040201020408", "/": "01010204081010"};
@@ -396,6 +406,171 @@ $("#gr-rn").onclick=function(){gc=gc.map(function(){return toHex([Math.random()*
 $$("#gr-fm [data-f]").forEach(function(b){b.onclick=function(){gf=b.dataset.f;gr()}});
 ["gr-t","gr-l","gr-o","gr-n","gr-m","gr-k"].forEach(function(i){var e=$("#"+i);if(e){e.oninput=gr;e.onchange=gr}});
 gr();
+
+/* ===== wspólne: escape, zapis pliku ===== */
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function saveFile(name,data,type){
+  var ext=name.split(".").pop().toLowerCase(),cl=window.claude&&window.claude.use?window.claude.use("downloads"):Promise.resolve(null);
+  Promise.resolve(cl).catch(function(){return null}).then(function(d){
+    if(d){var fn=/^(png|txt|json|md|zip|html|csv)$/.test(ext)?name:name+".txt";
+      return d.save({filename:fn,data:data}).then(function(){toast("Zapisano: "+fn)},function(e){if(!e||e.code!=="declined")toast("Nie udało się zapisać pliku")})}
+    var b=data instanceof Blob?data:new Blob([data],{type:type||"text/plain"}),a=document.createElement("a");
+    a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();toast("Pobieranie: "+name)})}
+
+/* ===== Skript: kolorowanie składni, lint, duplikuj ===== */
+function hl(src){var re=/(#[^\n]*)|("(?:[^"\n]|"")*")|(\{[^}\n]*\})|(\b(?:on|command|trigger|permission|cooldown|if|else|loop|every|stop|wait|cancel|set|add|remove|delete|send|give|teleport|broadcast|open|execute|make|apply|play|kick|kill|heal|feed|clear|close|strike|spawn|equip|ban|is|not|to|of|named|with|from|and|or|player|attacker|now|message|event)\b)|(\b\d+(?:\.\d+)?\b)/g,o="",last=0,m;
+  while((m=re.exec(src))){o+=esc(src.slice(last,m.index));var t=m[1]?"c":m[2]?"s":m[3]?"v":m[4]?"k":"n";o+='<span class="h'+t+'">'+esc(m[0])+"</span>";last=re.lastIndex}
+  return o+esc(src.slice(last))}
+function clone(b){var c=mk(b.id);c.v=JSON.parse(JSON.stringify(b.v));c.off=b.off;c.k=b.k.map(clone);return c}
+function mxU(a){var m=0;a.forEach(function(b){m=Math.max(m,b.u||0,mxU(b.k||[]))});return m}
+function okTree(a){return Array.isArray(a)&&a.every(function(b){return defs[b.id]&&b.v&&okTree(b.k)})}
+function lbl(b){return defs[b.id].t.replace(/%\w+%/g,"…")}
+function lint(){var w=[],names={},need={};
+  function walk(a,top){a.forEach(function(b,i){if(b.off)return;var D=defs[b.id];
+    if(top&&D.kind!=="hat")w.push("Blok „"+lbl(b)+"” jest poza zdarzeniem. Dodaj go do bloku zdarzenia.");
+    if(D.kind==="c"&&!b.k.length&&b.id!=="els")w.push("Pusty blok „"+lbl(b)+"”.");
+    if(b.id==="els"||b.id==="elseif"){var p=a[i-1];if(!p||p.id==="els"||defs[p.id].kind!=="c"||p.id==="lp"||p.id==="ln"||p.id==="loopl")w.push("Blok „w przeciwnym razie” musi stać zaraz po bloku „jeśli”.")}
+    if(b.id==="cmd"){var n=(b.v.c||"").trim();if(!n||/\s/.test(n))w.push("Komenda ma pustą nazwę albo spację w nazwie.");else if(names[n])w.push("Komenda /"+n+" jest zdefiniowana dwa razy.");names[n]=1}
+    if(["ifbal","addbal","rembal","addbalx"].indexOf(b.id)>=0)need.vault=1;
+    if(["openchest","setslot","ifgui","ifclick"].indexOf(b.id)>=0)need.gui=1;
+    walk(b.k,false)})}
+  walk(root,true);
+  if(need.vault)w.push("ℹ Użyto salda gracza: wymagany Vault i plugin ekonomii (np. EssentialsX).");
+  if(need.gui)w.push("ℹ GUI działa w Skript 2.6 lub nowszym.");
+  var e=$("#lint");if(!e)return;e.innerHTML=w.length?w.map(function(x){return"<div>"+esc(x)+"</div>"}).join(""):"<div class='ok'>✓ Nie znaleziono problemów.</div>"}
+$("#sk-dl").onclick=function(){saveFile("rose-skript.sk",$("#code").textContent,"text/plain")};
+$("#sk-ex").onclick=function(){$("#sk-json").value=JSON.stringify({root:root,uid:uid})};
+$("#sk-im").onclick=function(){try{var o=JSON.parse($("#sk-json").value);if(!okTree(o.root))throw 0;root=o.root;uid=Math.max(uid,mxU(root)+1);active=null;draw();toast("Wczytano projekt")}catch(e){toast("Nieprawidłowy JSON projektu")}};
+
+/* ===== GENERATOR GUI ===== */
+var GI="STONE:Kamień:#8a8a8a,GRASS_BLOCK:Blok trawy:#5aa13c,DIRT:Ziemia:#7a5430,COBBLESTONE:Bruk:#777777,OAK_PLANKS:Deski dębowe:#b8945a,OAK_LOG:Pień dębu:#6b4f2c,SAND:Piasek:#e0d49b,GLASS:Szkło:#bfe3f0,BRICKS:Cegły:#a04a3a,OBSIDIAN:Obsydian:#1b1030,IRON_INGOT:Sztabka żelaza:#d8d8d8,GOLD_INGOT:Sztabka złota:#f5d142,DIAMOND:Diament:#4fe3e8,EMERALD:Szmaragd:#2fd06b,NETHERITE_INGOT:Sztabka netherytu:#4a3f45,COAL:Węgiel:#2a2a2a,REDSTONE:Czerwony kamień:#d12a1e,LAPIS_LAZULI:Lazuryt:#2a4fb8,IRON_BLOCK:Blok żelaza:#cfcfcf,GOLD_BLOCK:Blok złota:#f2c93a,DIAMOND_BLOCK:Blok diamentu:#44d7dd,EMERALD_BLOCK:Blok szmaragdu:#22b457,DIAMOND_SWORD:Diamentowy miecz:#58e6ea,IRON_SWORD:Żelazny miecz:#dcdcdc,WOODEN_SWORD:Drewniany miecz:#a07840,DIAMOND_PICKAXE:Diamentowy kilof:#58e6ea,DIAMOND_AXE:Diamentowa siekiera:#58e6ea,BOW:Łuk:#8b5a2b,ARROW:Strzała:#c8c8c8,SHIELD:Tarcza:#7a5a3a,DIAMOND_HELMET:Diamentowy hełm:#58e6ea,DIAMOND_CHESTPLATE:Diamentowy napierśnik:#58e6ea,DIAMOND_BOOTS:Diamentowe buty:#58e6ea,ELYTRA:Elytra:#9aa0b8,TOTEM_OF_UNDYING:Totem nieśmiertelności:#e8c040,APPLE:Jabłko:#d12a2a,GOLDEN_APPLE:Złote jabłko:#f5c542,BREAD:Chleb:#c8963c,COOKED_BEEF:Stek:#8a4a2a,CAKE:Ciasto:#f0e0d0,EXPERIENCE_BOTTLE:Butelka doświadczenia:#7dd36a,POTION:Mikstura:#8a4bd8,ENDER_PEARL:Perła Endu:#2a7a6a,ENDER_EYE:Oko Endu:#1f9a7a,ENDER_CHEST:Skrzynia Endu:#1b3b3b,CHEST:Skrzynia:#a8742c,BARREL:Beczka:#8a5a30,CRAFTING_TABLE:Stół rzemieślniczy:#9a6a3a,FURNACE:Piec:#6f6f6f,ANVIL:Kowadło:#444444,ENCHANTING_TABLE:Stół zaklęć:#5a1f3a,BOOK:Książka:#8a5a3a,ENCHANTED_BOOK:Zaklęta książka:#7a4fd0,PAPER:Papier:#f0f0e0,NAME_TAG:Metka:#c8a860,COMPASS:Kompas:#9a9a9a,CLOCK:Zegar:#d4a935,MAP:Mapa:#d8c890,BEACON:Latarnia:#6ee0ff,NETHER_STAR:Gwiazda Netheru:#f5f5ff,TNT:TNT:#d03030,PLAYER_HEAD:Głowa gracza:#c89a6a,BARRIER:Bariera:#d12a2a,SPAWNER:Spawner:#2a3a4a,DRAGON_EGG:Jajo smoka:#2a1a3a,HEART_OF_THE_SEA:Serce morza:#2a6ab0,SLIME_BALL:Kulka szlamu:#6ee06a,BLAZE_ROD:Płomienna różdżka:#f0a030,GUNPOWDER:Proch:#777777,BONE:Kość:#e8e4d0,STICK:Patyk:#8a6a3a,LIME_WOOL:Zielona wełna:#5fc03c,RED_WOOL:Czerwona wełna:#c03030,BLUE_WOOL:Niebieska wełna:#3a4fc0,YELLOW_WOOL:Żółta wełna:#e0c830,WHITE_WOOL:Biała wełna:#f0f0f0,BLACK_STAINED_GLASS_PANE:Czarna szyba:#222222,GRAY_STAINED_GLASS_PANE:Szara szyba:#666666,WHITE_STAINED_GLASS_PANE:Biała szyba:#e8e8e8,RED_STAINED_GLASS_PANE:Czerwona szyba:#c03030,LIME_STAINED_GLASS_PANE:Zielona szyba:#5fc03c,BLUE_STAINED_GLASS_PANE:Niebieska szyba:#3a4fc0,PURPLE_STAINED_GLASS_PANE:Fioletowa szyba:#7a3ab0,ORANGE_STAINED_GLASS_PANE:Pomarańczowa szyba:#e07a20".split(",").map(function(x){return x.split(":")}),GM={};
+GI.forEach(function(i){GM[i[0]]=i});
+function mat(m){if(GM[m])return GM[m];var h=0;for(var i=0;i<m.length;i++)h=(h*31+m.charCodeAt(i))>>>0;return[m,m.replace(/_/g," ").toLowerCase(),"#"+("000000"+((h&0xffffff)|0x303030).toString(16)).slice(-6)]}
+function I(m,n,lore,a,g,c,v,x){return{m:m,n:n,l:(lore||[]).join("\n"),a:a||1,g:g?true:false,c:c||"",v:v||"",x:x?true:false}}
+var GFILL="BLACK_STAINED_GLASS_PANE";
+function gFill(d,m){for(var i=0;i<d.rows*9;i++)if(!d.slots[i])d.slots[i]=I(m||GFILL," ")}
+var GT=[
+["Menu główne serwera",function(){var d={title:"&6&lMENU",cmd:"menu",rows:3,slots:{}};d.slots[11]=I("GRASS_BLOCK","&a&lSurvival",["&7Kliknij, aby wejść do gry"],1,0,"player","warp survival",1);d.slots[13]=I("EMERALD","&e&lSklep",["&7Kup przedmioty i rangi"],1,0,"player","sklep",1);d.slots[15]=I("PAPER","&9&lDiscord",["&7Kliknij, aby dostać link"],1,0,"msg","&9Discord: &fdiscord.gg/twoj-link",1);d.slots[22]=I("BARRIER","&c&lZamknij",[],1,0,"","",1);gFill(d);return d}],
+["Sklep – kategorie",function(){var d={title:"&8Sklep",cmd:"sklep",rows:3,slots:{}};d.slots[10]=I("DIAMOND_SWORD","&b&lBronie",["&7Miecze, łuki i topory"],1,0,"player","sklep bronie");d.slots[12]=I("DIAMOND_CHESTPLATE","&b&lZbroje",["&7Zestawy pancerza"],1,0,"player","sklep zbroje");d.slots[14]=I("COOKED_BEEF","&6&lJedzenie",["&7Jedzenie na drogę"],1,0,"player","sklep jedzenie");d.slots[16]=I("BRICKS","&c&lBloki",["&7Materiały do budowy"],1,0,"player","sklep bloki");d.slots[22]=I("BARRIER","&c&lZamknij",[],1,0,"","",1);gFill(d,"GRAY_STAINED_GLASS_PANE");return d}],
+["Potwierdzenie Tak / Nie",function(){var d={title:"&8Potwierdzenie",cmd:"potwierdz",rows:3,slots:{}};d.slots[11]=I("LIME_WOOL","&a&lTAK",["&7Potwierdź akcję"],1,0,"console","say {player} potwierdził",1);d.slots[13]=I("PAPER","&e&lCzy na pewno?",["&7Tej akcji nie można cofnąć"]);d.slots[15]=I("RED_WOOL","&c&lNIE",["&7Anuluj"],1,0,"","",1);gFill(d);return d}],
+["Wybór trybu gry",function(){var d={title:"&8Tryb gry",cmd:"tryb",rows:3,slots:{}};d.slots[11]=I("IRON_SWORD","&a&lSurvival",[],1,0,"console","gamemode survival {player}",1);d.slots[13]=I("DIAMOND_BLOCK","&b&lKreatywny",[],1,0,"console","gamemode creative {player}",1);d.slots[15]=I("ENDER_EYE","&7&lObserwator",[],1,0,"console","gamemode spectator {player}",1);gFill(d);return d}],
+["Zestawy (kity)",function(){var d={title:"&8Zestawy",cmd:"kity",rows:3,slots:{}};d.slots[11]=I("WOODEN_SWORD","&a&lKit Start",["&7Dostępny dla każdego"],1,0,"console","kit start {player}",1);d.slots[13]=I("IRON_SWORD","&e&lKit VIP",["&7Dla rangi VIP"],1,1,"console","kit vip {player}",1);d.slots[15]=I("DIAMOND_SWORD","&b&lKit MVP",["&7Dla rangi MVP"],1,1,"console","kit mvp {player}",1);gFill(d);return d}],
+["Duże menu z ramką (6 rzędów)",function(){var d={title:"&6&lSERWER",cmd:"serwer",rows:6,slots:{}};for(var i=0;i<54;i++){var r=Math.floor(i/9),c=i%9;if(r===0||r===5||c===0||c===8)d.slots[i]=I("ORANGE_STAINED_GLASS_PANE"," ")}d.slots[22]=I("NETHER_STAR","&e&lSpawn",["&7Teleportuj na spawn"],1,1,"player","spawn",1);d.slots[29]=I("CHEST","&6&lSklep",[],1,0,"player","sklep",1);d.slots[31]=I("COMPASS","&b&lWarpy",[],1,0,"player","warp",1);d.slots[33]=I("BOOK","&a&lRegulamin",[],1,0,"player","regulamin",1);d.slots[49]=I("BARRIER","&c&lZamknij",[],1,0,"","",1);return d}]];
+var gd,gsel=0,gtab="skript";
+function gLoad(){try{var s=JSON.parse(localStorage.getItem("rose-gui")||"null");if(s&&s.rows&&s.slots)return s}catch(e){}return GT[0][1]()}
+gd=gLoad();
+function gSave(){try{localStorage.setItem("rose-gui",JSON.stringify(gd))}catch(e){}}
+function gHtml(s,def){return html(parse(s||"")).replace(/#aaaaaa/g,def)}
+function pl(v,t){return String(v||"").replace(/\{player\}/g,t)}
+function lines(s){return s&&s.l?s.l.split("\n").filter(function(x){return x!==""}):[]}
+function idxs(){return Object.keys(gd.slots).map(Number).filter(function(i){return i<gd.rows*9}).sort(function(a,b){return a-b})}
+function gDraw(){var g=$("#gui-grid");g.innerHTML="";
+  for(var i=0;i<gd.rows*9;i++)(function(i){var s=gd.slots[i],c=el("div","gs"+(i===gsel?" sel":""));c.draggable=!!s;
+    if(s){var m=mat(s.m),ic=el("div","gi"+(s.g?" gl":""));ic.style.background=m[2];ic.textContent=m[1].slice(0,2).toUpperCase();c.appendChild(ic);if(s.a>1){var a=el("span","ga");a.textContent=s.a;c.appendChild(a)}}
+    c.onclick=function(){gsel=i;gDraw();gForm()};
+    c.ondragstart=function(e){e.dataTransfer.setData("text","g:"+i)};c.ondragover=function(e){e.preventDefault()};
+    c.ondrop=function(e){e.preventDefault();var t=e.dataTransfer.getData("text");if(t.indexOf("g:")!==0)return;var f=+t.slice(2);if(f===i)return;var a=gd.slots[f],b=gd.slots[i];
+      if(b)gd.slots[f]=b;else delete gd.slots[f];if(a)gd.slots[i]=a;else delete gd.slots[i];gsel=i;gUpd()};
+    g.appendChild(c)})(i);
+  $("#gui-title").innerHTML=gHtml(gd.title,"#404040");
+  var s=gd.slots[gsel],tp=$("#gui-tip");
+  if(!s)tp.innerHTML="<span style='color:#aaa'>Pusty slot "+gsel+". Wybierz przedmiot po prawej.</span>";
+  else tp.innerHTML="<div>"+gHtml(s.n||mat(s.m)[1],"#ffffff")+"</div>"+lines(s).map(function(l){return"<div class='lo'>"+gHtml(l,"#aa00aa")+"</div>"}).join("")+"<div style='color:#555;margin-top:4px'>"+esc(s.m)+(s.a>1?" ×"+s.a:"")+"</div>"}
+function gForm(){var s=gd.slots[gsel]||{};$("#gui-sl").textContent="Slot "+gsel+" (rząd "+(Math.floor(gsel/9)+1)+", kolumna "+(gsel%9+1)+")";
+  $("#gui-m").value=s.m||"";$("#gui-n").value=s.n||"";$("#gui-l").value=s.l||"";$("#gui-a").value=s.a||1;$("#gui-g").checked=!!s.g;$("#gui-x").checked=!!s.x;$("#gui-c").value=s.c||"";$("#gui-v").value=s.v||""}
+function gRead(){var m=$("#gui-m").value.trim().toUpperCase().replace(/[^A-Z0-9_]/g,"_");
+  if(!m)delete gd.slots[gsel];else gd.slots[gsel]={m:m,n:$("#gui-n").value,l:$("#gui-l").value,a:Math.max(1,Math.min(64,+$("#gui-a").value||1)),g:$("#gui-g").checked,c:$("#gui-c").value,v:$("#gui-v").value,x:$("#gui-x").checked};
+  gSave();gDraw();gOut()}
+function gUpd(){gSave();gDraw();gForm();gOut()}
+function skItem(s){return(s.a>1?s.a+" of ":"")+s.m.toLowerCase().replace(/_/g," ")+(s.g?" of unbreaking 1":"")}
+function skSlot(i,s){var t="set slot "+i+" of player's current inventory to "+skItem(s);if(s.n)t+=" named "+Q(s.n);var l=lines(s);if(l.length)t+=" with lore "+l.map(Q).join(" and ");return t}
+function skAct(s){var o=[],v=pl(s.v,"%player%").replace(/^\//,"");if(s.x)o.push("close player's inventory");
+  if(s.c==="player"&&v)o.push("make player execute command "+Q(v));else if(s.c==="console"&&v)o.push("execute console command "+Q(v));else if(s.c==="msg"&&v)o.push("send "+Q(pl(s.v,"%player%"))+" to player");return o}
+function gSk(){var o=["command /"+(gd.cmd||"menu")+":","    trigger:","        open chest with "+gd.rows+" rows named "+Q(gd.title)+" to player","        wait 1 tick"],ix=idxs();
+  ix.forEach(function(i){o.push("        "+skSlot(i,gd.slots[i]))});
+  o.push("","on inventory click:","    if name of event-inventory is "+Q(gd.title)+":","        cancel event");
+  ix.forEach(function(i){var a=skAct(gd.slots[i]);if(a.length){o.push("        if index of event-slot is "+i+":");a.forEach(function(l){o.push("            "+l)})}});
+  return o.join("\n")}
+function yq(s){return"'"+String(s).replace(/'/g,"''")+"'"}
+function gDm(){var o=["menu_title: "+yq(gd.title),"open_command: "+(gd.cmd||"menu"),"size: "+gd.rows*9,"items:"],gr={},ord=[];
+  idxs().forEach(function(i){var s=gd.slots[i],k=JSON.stringify(s);if(!gr[k]){gr[k]={s:s,sl:[]};ord.push(k)}gr[k].sl.push(i)});
+  ord.forEach(function(k,n){var s=gr[k].s,sl=gr[k].sl;o.push("  "+yq("item_"+s.m.toLowerCase()+"_"+(n+1))+":","    material: "+s.m);
+    if(sl.length===1)o.push("    slot: "+sl[0]);else{o.push("    slots:");sl.forEach(function(i){o.push("      - "+i)})}
+    if(s.a>1)o.push("    amount: "+s.a);if(s.n)o.push("    display_name: "+yq(s.n));
+    var l=lines(s);if(l.length){o.push("    lore:");l.forEach(function(x){o.push("      - "+yq(x))})}
+    if(s.g)o.push("    enchantments:","      - 'UNBREAKING;1'","    hide_enchantments: true");
+    var c=[];if(s.x)c.push("[close]");var v=pl(s.v,"%player_name%").replace(/^\//,"");if(v){if(s.c==="player")c.push("[player] "+v);else if(s.c==="console")c.push("[console] "+v);else if(s.c==="msg")c.push("[message] "+v)}
+    if(c.length){o.push("    left_click_commands:");c.forEach(function(x){o.push("      - "+yq(x))})}});
+  return o.join("\n")}
+function gOut(){var t=gtab==="skript"?gSk():gtab==="dm"?gDm():JSON.stringify({v:1,gui:gd},null,1);$("#gui-out").innerHTML=gtab==="skript"?hl(t):esc(t)}
+function gToBlocks(){var ix=idxs(),op=[B("openchest",{r:String(gd.rows),n:gd.title}),B("raw",{c:"wait 1 tick"})],cl=[B("canc")];
+  ix.forEach(function(i){var s=gd.slots[i],l=lines(s);op.push(B("setslot",{s:String(i),i:skItem(s),n:s.n||"",l:l.join("|")}));
+    var a=[];if(s.x)a.push(B("closeinv"));var v=pl(s.v,"%player%").replace(/^\//,"");
+    if(s.c==="player"&&v)a.push(B("cmdp",{c:v}));else if(s.c==="console"&&v)a.push(B("con",{c:v}));else if(s.c==="msg"&&v)a.push(B("send",{m:pl(s.v,"%player%")}));
+    if(a.length)cl.push(B("ifclick",{s:String(i)},a))});
+  root.push(B("cmd",{c:gd.cmd||"menu"},op),B("invclick",{},[B("ifgui",{n:gd.title},cl)]));active=null;draw();goTab("sk");toast("Dodano GUI do edytora bloczków")}
+$("#gui-t").oninput=function(){gd.title=this.value;gSave();gDraw();gOut()};
+$("#gui-cmd").oninput=function(){gd.cmd=this.value.replace(/[^a-z0-9_]/gi,"").toLowerCase();gSave();gOut()};
+$("#gui-r").onchange=function(){gd.rows=+this.value;Object.keys(gd.slots).forEach(function(k){if(+k>=gd.rows*9)delete gd.slots[k]});if(gsel>=gd.rows*9)gsel=0;gUpd()};
+["gui-m","gui-n","gui-l","gui-a","gui-g","gui-x","gui-c","gui-v"].forEach(function(i){$("#"+i).oninput=gRead;$("#"+i).onchange=gRead});
+GI.forEach(function(i){var o=el("option");o.value=i[0];o.label=i[1];$("#gui-ml").appendChild(o);if(/GLASS_PANE$/.test(i[0])){var p=el("option");p.value=i[0];p.textContent=i[1];$("#gui-f").appendChild(p)}});
+GT.forEach(function(t,i){var o=el("option");o.value=i;o.textContent=t[0];$("#gui-tp").appendChild(o)});
+$("#gui-tl").onclick=function(){gd=GT[$("#gui-tp").value][1]();gsel=0;gUpd();$("#gui-t").value=gd.title;$("#gui-cmd").value=gd.cmd;$("#gui-r").value=gd.rows};
+$("#gui-fill").onclick=function(){gFill(gd,$("#gui-f").value);gUpd()};
+$("#gui-bd").onclick=function(){var n=gd.rows*9;for(var i=0;i<n;i++){var r=Math.floor(i/9),c=i%9;if(r===0||r===gd.rows-1||c===0||c===8)gd.slots[i]=I($("#gui-f").value," ")}gUpd()};
+$("#gui-clr").onclick=function(){gd.slots={};gUpd()};
+$("#gui-del").onclick=function(){delete gd.slots[gsel];gUpd()};
+$("#gui-cp").onclick=function(){var s=gd.slots[gsel];if(!s)return;for(var i=0;i<gd.rows*9;i++)if(!gd.slots[i]){gd.slots[i]=JSON.parse(JSON.stringify(s));gsel=i;gUpd();return}toast("Brak wolnych slotów")};
+$$("#gui-tabs [data-g]").forEach(function(b){b.onclick=function(){gtab=b.dataset.g;$$("#gui-tabs [data-g]").forEach(function(x){x.className=x===b?"on":"g"});gOut()}});
+$("#gui-dl").onclick=function(){saveFile(gtab==="skript"?"menu.sk":gtab==="dm"?"menu.yml":"menu.json",$("#gui-out").textContent,"text/plain")};
+$("#gui-bl").onclick=gToBlocks;
+$("#gui-im").onclick=function(){try{var o=JSON.parse($("#gui-json").value),g=o.gui||o;if(!g||!g.rows||!g.slots)throw 0;gd=g;gsel=0;gUpd();$("#gui-t").value=gd.title;$("#gui-cmd").value=gd.cmd||"";$("#gui-r").value=gd.rows;toast("Wczytano projekt GUI")}catch(e){toast("Nieprawidłowy JSON projektu")}};
+$("#gui-t").value=gd.title;$("#gui-cmd").value=gd.cmd||"menu";$("#gui-r").value=gd.rows;gDraw();gForm();gOut();
+
+/* ===== ASYSTENT AI ===== */
+var CFG=window.ROSE_CONFIG||{},aiTurns=[],aiBusy=false,aiCtl=null,smP=null;
+var AI_SYS="Jesteś asystentem Rose Code, ekspertem od tworzenia i prowadzenia serwerów Minecraft Java: Spigot, Paper, Purpur, Skript, pluginy (DeluxeMenus, LuckPerms, Vault, EssentialsX, WorldGuard, Nexo), konfiguracja serwera, optymalizacja oraz boty Discord w discord.js. Odpowiadaj po polsku, konkretnie i praktycznie. Kod podawaj w blokach ``` z nazwą języka (skript, yaml, java, js, bash). Pisząc Skript, używaj składni Skript 2.6+ i wymieniaj wymagane dodatki (np. Vault). Jeśli nie jesteś pewien nazwy pola, wersji albo składni, powiedz to wprost zamiast zgadywać. Nie pomagaj w tworzeniu złośliwego kodu, backdoorów, exploitów ani w atakach na cudze serwery, ale chętnie pomagaj zabezpieczyć serwer użytkownika.";
+function md(t){var o="";t.split("```").forEach(function(p,i){if(i%2){var n=p.indexOf("\n"),lg=(n<0?p:p.slice(0,n)).trim().toLowerCase(),c=n<0?"":p.slice(n+1).replace(/\n$/,"");
+    o+='<div class="cb2"><div class="cbh"><span>'+esc(lg||"kod")+'</span><button class="g" data-copy="1">Kopiuj</button></div><pre>'+(lg==="skript"||lg==="sk"?hl(c):esc(c))+"</pre></div>"}
+  else o+=esc(p).replace(/`([^`\n]+)`/g,"<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g,"<b>$1</b>").replace(/^#{1,3} (.+)$/gm,"<b>$1</b>").replace(/^[-*] (.+)$/gm,"• $1").replace(/\n/g,"<br>")});return o}
+function aiSample(){if(!smP)smP=(window.claude&&window.claude.use?Promise.resolve(window.claude.use("sample")):Promise.resolve(null)).catch(function(){return null});return smP}
+function aiKey(){try{return localStorage.getItem("rose-ai-key")||""}catch(e){return""}}
+function aiModel(){return $("#ai-model").value}
+function aiStatus(){var s=$("#ai-st");
+  if(CFG.aiEndpoint){s.textContent="Połączono przez serwer Rose Code.";return}
+  aiSample().then(function(sm){s.textContent=sm?"Połączono przez Twoje konto Claude (podgląd na claude.ai).":(aiKey()?"Połączono własnym kluczem API.":"Brak połączenia. Ustaw klucz API poniżej albo adres proxy w konfiguracji strony.")})}
+function aiAdd(cls,text){var b=el("div","am "+cls);if(cls==="u")b.textContent=text;else b.innerHTML=md(text);var l=$("#ai-log");l.appendChild(b);l.scrollTop=l.scrollHeight;return b}
+function aiCall(turns,onText,signal,ver){
+  var sys=AI_SYS+(ver?"\nSerwer użytkownika: "+ver+".":"");while(turns.length&&turns[0].role!=="user")turns.shift();
+  if(CFG.aiEndpoint)return fetch(CFG.aiEndpoint,{method:"POST",signal:signal,headers:{"content-type":"application/json"},body:JSON.stringify({model:aiModel(),system:sys,messages:turns})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw{message:j.error&&j.error.message||j.error||("HTTP "+r.status)};var t=j.text||(j.content||[]).map(function(c){return c.text||""}).join("");onText(t);return t})});
+  return aiSample().then(function(sm){
+    if(sm){var inp=turns.map(function(t){return{role:t.role,content:t.content}});inp[0]={role:"user",content:sys+"\n\n---\nPytanie użytkownika:\n"+inp[0].content};
+      return sm(inp,{cache:false,signal:signal,onText:function(o){onText(o.text)}}).then(function(r){return r.text})}
+    var key=aiKey();if(!key)throw{code:"no_conn"};
+    return fetch("https://api.anthropic.com/v1/messages",{method:"POST",signal:signal,headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:aiModel(),max_tokens:1500,system:sys,messages:turns})})
+      .then(function(r){return r.json().then(function(j){if(!r.ok)throw{message:j.error&&j.error.message||("HTTP "+r.status)};var t=(j.content||[]).map(function(c){return c.text||""}).join("");onText(t);return t})})})}
+function aiErr(e){var c=e&&e.code;if(c==="no_conn")return"Brak połączenia z AI. Wpisz klucz API w ustawieniach obok albo skonfiguruj adres proxy (instrukcja pod ustawieniami).";
+  if(c==="not_granted")return"Nie zezwolono na użycie Claude. Odśwież stronę i zezwól albo użyj własnego klucza API.";if(c==="rate_limited")return"Za dużo zapytań. Poczekaj chwilę i spróbuj ponownie.";
+  if(e&&e.name==="AbortError")return"(zatrzymano)";return"Nie udało się uzyskać odpowiedzi: "+esc((e&&e.message)||"nieznany błąd")}
+function aiSend(text){text=(text||$("#ai-in").value).trim();if(!text||aiBusy)return;
+  var ctx="";if($("#ai-ctx").checked)ctx="\n\n[Mój skrypt z edytora bloczków]\n```skript\n"+$("#code").textContent+"\n```\n\n[Moje GUI w formacie DeluxeMenus]\n```yaml\n"+gDm()+"\n```";
+  aiTurns.push({role:"user",content:text+ctx});aiAdd("u",text+(ctx?"\n\n(dołączono mój skrypt i GUI)":""));$("#ai-in").value="";
+  var box=aiAdd("a","Myślę…");aiBusy=true;$("#ai-send").disabled=true;$("#ai-stop").hidden=false;aiCtl=new AbortController();
+  aiCall(aiTurns.slice(-12),function(t){box.innerHTML=md(t);var l=$("#ai-log");l.scrollTop=l.scrollHeight},aiCtl.signal,$("#ai-ver").value.trim())
+    .then(function(a){aiTurns.push({role:"assistant",content:a});box.innerHTML=md(a)},function(e){aiTurns.pop();box.innerHTML=md(aiErr(e))})
+    .then(function(){aiBusy=false;$("#ai-send").disabled=false;$("#ai-stop").hidden=true;var l=$("#ai-log");l.scrollTop=l.scrollHeight})}
+$("#ai-send").onclick=function(){aiSend()};
+$("#ai-in").onkeydown=function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();aiSend()}};
+$("#ai-stop").onclick=function(){if(aiCtl)aiCtl.abort()};
+$("#ai-clear").onclick=function(){aiTurns=[];$("#ai-log").innerHTML="";aiAdd("a","Cześć! Jestem asystentem Rose Code. Zapytaj o Skript, pluginy, rangi, optymalizację albo menu GUI.")};
+$("#ai-log").onclick=function(e){var b=e.target.closest("button[data-copy]");if(b)cp(b.closest(".cb2").querySelector("pre").textContent)};
+["Napisz skrypt /sethome i /home","Jak ustawić rangi w LuckPerms?","Jak zmniejszyć lagi na Paper?","Jak zrobić sklep z Vault i DeluxeMenus?","Sprawdź mój skrypt i GUI","Jakie pluginy na start serwera survival?"].forEach(function(q,i){var b=el("button","g");b.textContent=q;b.onclick=function(){if(i===4)$("#ai-ctx").checked=true;aiSend(q)};$("#ai-chips").appendChild(b)});
+try{$("#ai-model").value=localStorage.getItem("rose-ai-model")||"claude-haiku-5-5"}catch(e){}
+$("#ai-model").onchange=function(){try{localStorage.setItem("rose-ai-model",this.value)}catch(e){}};
+$("#ai-ks").onclick=function(){var k=$("#ai-key").value.trim();if(!k)return;try{localStorage.setItem("rose-ai-key",k)}catch(e){}$("#ai-key").value="";toast("Klucz zapisany w tej przeglądarce");aiStatus()};
+$("#ai-kd").onclick=function(){try{localStorage.removeItem("rose-ai-key")}catch(e){}toast("Klucz usunięty");aiStatus()};
+$("#ai-wk").textContent='export default {\n  async fetch(req, env) {\n    const origin = req.headers.get("Origin") || "";\n    const cors = {\n      "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN,\n      "Access-Control-Allow-Headers": "content-type",\n      "Access-Control-Allow-Methods": "POST, OPTIONS",\n    };\n    if (req.method === "OPTIONS") return new Response(null, { headers: cors });\n    if (req.method !== "POST" || origin !== env.ALLOWED_ORIGIN)\n      return new Response("forbidden", { status: 403, headers: cors });\n    const { system, messages } = await req.json();\n    const r = await fetch("https://api.anthropic.com/v1/messages", {\n      method: "POST",\n      headers: {\n        "content-type": "application/json",\n        "x-api-key": env.ANTHROPIC_API_KEY,\n        "anthropic-version": "2023-06-01",\n      },\n      body: JSON.stringify({\n        model: env.MODEL || "claude-haiku-5-5",\n        max_tokens: 1200,\n        system: String(system || "").slice(0, 6000),\n        messages: (messages || []).slice(-12),\n      }),\n    });\n    const j = await r.json();\n    const text = (j.content || []).map((c) => c.text || "").join("") || (j.error && j.error.message) || "Błąd";\n    return new Response(JSON.stringify({ text }), {\n      headers: { ...cors, "content-type": "application/json" },\n    });\n  },\n};\n';
+aiAdd("a","Cześć! Jestem asystentem Rose Code. Zapytaj o Skript, pluginy, rangi, optymalizację albo menu GUI.");aiStatus();
 
 motd();
 })();
