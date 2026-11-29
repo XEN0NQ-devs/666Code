@@ -85,14 +85,16 @@
 
 <div id="v-narz" class="view">
   <div class="wrap"><h1>Narzedzia</h1><p class="sub">Darmowe generatory i edytory dla administratorów serwerów Minecraft.</p>
-    <nav id="tnav"><button data-p="sk" class="on">Skript</button><button data-p="pref">Prefiksy</button><button data-p="pxa">Pixel Art</button><button data-p="grd">Gradienty</button><button data-p="motd">MOTD</button><button data-p="font">Czcionki</button><button data-p="title">Tytuł</button><button data-p="props">server.properties</button></nav></div>
+    <nav id="tnav"><button data-p="sk" class="on">Skript</button><button data-p="gui">GUI</button><button data-p="ai">Asystent AI</button><button data-p="pref">Prefiksy</button><button data-p="pxa">Pixel Art</button><button data-p="grd">Gradienty</button><button data-p="motd">MOTD</button><button data-p="font">Czcionki</button><button data-p="title">Tytuł</button><button data-p="props">server.properties</button></nav></div>
 <div id="tools"><section id="sk" class="ts on">
   <h2>Edytor bloczków Skript</h2>
   <p class="sub">Przeciągnij bloczek z palety (albo kliknij), wpisz wartości, a kod Skript pojawi się obok. Kliknij pusty obszar wewnątrz bloku, aby wstawiać bloki do jego środka.</p>
   <div class="sk">
     <div class="card pal" id="pal"></div>
     <div class="card ws"><div class="row"><select id="pre" aria-label="Gotowce"></select><button class="g" id="pl1">Wczytaj</button><button class="g" id="pl2">Dołącz</button><button class="g" id="clr">Wyczyść</button></div><div id="ws"></div></div>
-    <div><div class="row"><b>Skript (.sk)</b><button class="g" data-cp="sk">Kopiuj</button></div><pre id="code"></pre><p class="sub" style="margin-top:8px">Wymaga pluginu Skript. Plik wrzuć do plugins/Skript/scripts/.</p></div>
+    <div><div class="row"><b>Skript (.sk)</b><button class="g" data-cp="code">Kopiuj</button><button class="g" id="sk-dl">Pobierz .sk</button></div><pre id="code"></pre><div id="lint" class="lint"></div>
+    <details class="card" style="margin-top:10px"><summary>Eksport i import projektu</summary><textarea id="sk-json" rows="3" style="width:100%;margin-top:8px"></textarea><div class="row" style="margin-top:6px"><button class="g" id="sk-ex">Pokaż JSON</button><button class="g" id="sk-im">Wczytaj JSON</button></div></details>
+    <p class="sub" style="margin-top:8px">Wymaga pluginu Skript. Plik wrzuć do plugins/Skript/scripts/.</p></div>
   </div>
 </section>
 
@@ -189,6 +191,63 @@
     </div>
   </div>
 </section>
+<section id="gui" class="ts">
+  <h2>Generator GUI</h2>
+  <p class="sub">Zaprojektuj menu serwera jak w grze, a potem skopiuj gotowy Skript albo konfigurację DeluxeMenus. Przeciągaj przedmioty między slotami. W komendach użyj {player} jako nazwy gracza.</p>
+  <div class="g2" style="grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)">
+    <div>
+      <div class="card">
+        <div class="row"><label class="f">Tytuł GUI<input id="gui-t"></label><label class="f" style="max-width:150px">Komenda<input id="gui-cmd"></label><label class="f" style="max-width:100px">Rzędy<select id="gui-r"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label></div>
+        <div class="gwin"><div class="gt" id="gui-title"></div><div class="ggrid" id="gui-grid"></div></div>
+        <div class="row" style="margin-top:12px"><select id="gui-f" aria-label="Wypełnienie"></select><button class="g" id="gui-fill">Wypełnij tło</button><button class="g" id="gui-bd">Obramowanie</button><button class="g" id="gui-clr">Wyczyść wszystko</button></div>
+        <div class="row"><select id="gui-tp" aria-label="Gotowce GUI"></select><button class="g" id="gui-tl">Wczytaj gotowiec</button></div>
+      </div>
+      <div class="card"><b style="font-size:12px;color:var(--mu)">PODGLĄD OPISU PRZEDMIOTU</b><div class="mct" id="gui-tip" style="margin-top:8px"></div></div>
+    </div>
+    <div>
+      <div class="card"><b id="gui-sl">Slot 0</b>
+        <label class="f" style="margin-top:8px">Przedmiot (materiał)<input id="gui-m" list="gui-ml" placeholder="np. DIAMOND"></label><datalist id="gui-ml"></datalist>
+        <label class="f" style="margin-top:8px">Nazwa<input id="gui-n" placeholder="&amp;b&amp;lDiament"></label>
+        <label class="f" style="margin-top:8px">Opis (każda linia osobno)<textarea id="gui-l" rows="3"></textarea></label>
+        <div class="row" style="margin-top:8px"><label class="f" style="max-width:100px">Ilość<input type="number" id="gui-a" min="1" max="64" value="1"></label><label><input type="checkbox" id="gui-g"> poświata</label><label><input type="checkbox" id="gui-x"> zamknij po kliknięciu</label></div>
+        <div class="row"><label class="f">Akcja po kliknięciu<select id="gui-c"><option value="">brak</option><option value="player">gracz wykonuje komendę</option><option value="console">konsola wykonuje komendę</option><option value="msg">wyślij wiadomość</option></select></label><label class="f">Komenda lub wiadomość<input id="gui-v" placeholder="spawn"></label></div>
+        <div class="row"><button class="g" id="gui-cp">Duplikuj w kolejny wolny slot</button><button class="g" id="gui-del">Usuń przedmiot</button></div>
+      </div>
+      <div class="card"><div class="row" id="gui-tabs"><button data-g="skript" class="on">Skript</button><button data-g="dm" class="g">DeluxeMenus</button><button data-g="json" class="g">Projekt (JSON)</button></div>
+        <pre id="gui-out"></pre>
+        <div class="row" style="margin-top:10px"><button class="cta" data-cp="gui-out">Kopiuj</button><button class="g" id="gui-dl">Pobierz plik</button><button class="g" id="gui-bl">Do edytora bloczków</button></div>
+        <details style="margin-top:8px"><summary>Importuj projekt (JSON)</summary><textarea id="gui-json" rows="3" style="width:100%;margin-top:8px"></textarea><button class="g" id="gui-im" style="margin-top:6px">Wczytaj JSON</button></details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="ai" class="ts">
+  <h2>Asystent AI do serwerów Minecraft</h2>
+  <p class="sub">Pytaj o Skript, pluginy, rangi, konfigurację i optymalizację. Asystent może też sprawdzić Twój skrypt i projekt GUI z edytorów.</p>
+  <div class="g2" style="grid-template-columns:minmax(0,1fr) 320px">
+    <div class="card">
+      <div class="ailog" id="ai-log"></div>
+      <div class="row" id="ai-chips" style="margin-top:10px"></div>
+      <div class="row" style="align-items:stretch;flex-wrap:nowrap"><textarea id="ai-in" rows="2" placeholder="Napisz pytanie… (Enter wysyła, Shift+Enter nowa linia)" style="flex:1;min-width:0"></textarea><div style="display:flex;flex-direction:column;gap:6px"><button class="cta" id="ai-send">Wyślij</button><button class="g" id="ai-stop" hidden>Stop</button></div></div>
+    </div>
+    <div>
+      <div class="card">
+        <label><input type="checkbox" id="ai-ctx"> Dołącz mój skrypt i GUI do pytania</label>
+        <label class="f" style="margin-top:10px">Wersja lub silnik serwera (opcjonalnie)<input id="ai-ver" placeholder="np. Paper 1.21.4"></label>
+        <label class="f" style="margin-top:10px">Model<select id="ai-model"><option value="claude-haiku-5-5">Haiku 5.5 (szybki, tańszy)</option><option value="claude-sonnet-5-5">Sonnet 5.5 (dokładniejszy)</option></select></label>
+        <p class="sub" id="ai-st" style="margin:10px 0 0"></p>
+        <div class="row" style="margin-top:10px"><button class="g" id="ai-clear">Wyczyść rozmowę</button></div>
+      </div>
+      <details class="card"><summary>Własny klucz API</summary>
+        <p class="sub" style="margin-top:10px">Klucz zostaje tylko w tej przeglądarce. Nie wpisuj go na cudzym komputerze. Na stronie dla wszystkich lepiej użyć serwera proxy (niżej).</p>
+        <input id="ai-key" type="password" placeholder="sk-ant-…" autocomplete="off" style="width:100%"><div class="row" style="margin-top:8px"><button class="g" id="ai-ks">Zapisz klucz</button><button class="g" id="ai-kd">Usuń klucz</button></div></details>
+      <details class="card"><summary>Dla właściciela: AI dla wszystkich odwiedzających</summary>
+        <p class="sub" style="margin-top:10px">Strona na GitHub Pages nie może bezpiecznie trzymać klucza API. Wstaw poniższy kod do Cloudflare Workers, dodaj sekrety <b>ANTHROPIC_API_KEY</b> i <b>ALLOWED_ORIGIN</b> (adres Twojej strony), a potem wpisz adres Workera w pliku index.html w zmiennej <b>aiEndpoint</b>. Ustaw też limit wydatków w konsoli Anthropic.</p>
+        <div class="row"><button class="g" data-cp="ai-wk">Kopiuj kod Workera</button></div><pre id="ai-wk" style="max-height:240px"></pre></details>
+    </div>
+  </div>
+</section>
 </div>
 </div>
 
@@ -208,6 +267,7 @@
 
 <footer><a class="brand" href="#glowna" style="text-decoration:none"><img class="lg" alt="" width="34" height="30">ROSE CODE</a><span>© Rose Code · <a href="#regulamin">Regulamin</a> · <a href="#narzedzia">Narzędzia</a> · <a href="https://discord.gg/EqDXEF6QK" target="_blank" rel="noopener">Discord</a></span></footer>
 <div id="toast"></div>
+<script>var ROSE_CONFIG={aiEndpoint:""};</script>
 <script src="script.js"></script>
 
 </body>
